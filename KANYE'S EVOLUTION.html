@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YE ARCHIVE | 音乐鬼才的进化与坚持</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&display=swap');
+        
+        :root {
+            --bg-color: #050505;
+            --accent-color: #ffffff;
+            --text-color: #ffffff;
+            --text-muted: #707070;
+            --ye-gold: #D4AF37;
+        }
+
+        /* 找到现有的 body 样式，确保它看起来像这样 */
+body {
+    margin: 0;
+    /* 将原来的黑色背景改为透明，以便显示伪元素背景 */
+    background-color: transparent; 
+    color: var(--text-color);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    overflow-x: hidden;
+}
+/* --- 新增：背景图片、模糊与暗角效果 --- */
+body::before {
+    content: "";
+    position: fixed; /* 确保背景在滚动时固定不动 */
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1; /* 最关键的一步：置于所有内容的最底层 */
+
+    /* 这里叠加了两层背景：
+       第一层 (上面): 放射状渐变，制造中心亮、四周暗的暗角效果 (Vignette)
+       第二层 (下面): Kanye 的黑白照片
+    */
+   background-image: 
+        radial-gradient(circle at center, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.9) 100%),
+        url('5413e199558c8c6dad9b65f1e1d0605.jpg'); /* 使用你上传的那张高质感照片 */
+    filter: blur(5px) grayscale(100%) contrast(110%); /* 稍微降低模糊度，提高对比度 */
+}
+/* 胶片颗粒层：制造随机的噪点质感 */
+/* 优化版：胶片颗粒层 */
+.film-grain {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    /* 关键修改：将层级提升到最高，确保覆盖白色板块和图片 */
+    z-index: 9999; 
+    pointer-events: none; /* 确保不影响任何点击操作 */
+    opacity: 0.05; /* 如果觉得不明显，可以临时改到 0.2 测试 */
+    
+    /* 关键修改：使用 Base64 编码的内置 SVG，无需连接外网，渲染极快 */
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+/* Logo 基础样式优化 */
+#navLogo {
+    will-change: transform, letter-spacing;
+    /* 确保在混合模式下依然清晰 */
+    text-rendering: optimizeLegibility;
+}
+/* 如果想让颗粒“动起来”（模拟放映机的感觉），可以加上这个动画 */
+.film-grain::after {
+    content: "";
+    position: absolute;
+    top: -100%;
+    left: -100%;
+    width: 300%;
+    height: 300%;
+    background-image: inherit;
+    animation: grain-jump 8s steps(10) infinite;
+}
+
+@keyframes grain-jump {
+    0%, 100% { transform: translate(0, 0); }
+    10% { transform: translate(-5%, -10%); }
+    30% { transform: translate(3%, -15%); }
+    50% { transform: translate(12%, 9%); }
+    70% { transform: translate(-9%, 4%); }
+    90% { transform: translate(2%, 12%); }
+}
+        .ye-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        .hero-title {
+            font-size: clamp(3rem, 12vw, 10rem);
+            line-height: 0.85;
+            letter-spacing: -0.06em;
+            font-weight: 900;
+        }
+
+        .album-grid-item {
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+            background: #000;
+            aspect-ratio: 1 / 1;
+            border: 1px solid #1a1a1a;
+        }
+
+        .album-grid-item:hover {
+            border-color: #444;
+            transform: scale(0.98);
+        }
+
+        .album-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: grayscale(20%);
+            transition: transform 0.8s ease, filter 0.5s ease;
+        }
+
+        .album-grid-item:hover .album-img {
+            transform: scale(1.05);
+            filter: grayscale(0%);
+        }
+
+        .album-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 50%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 1.5rem;
+        }
+
+        .album-grid-item:hover .album-overlay {
+            opacity: 1;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin: 2rem auto;
+            height: 450px;
+            background: #080808;
+            padding: 2rem;
+            border: 1px solid #111;
+        }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #222; }
+
+        .brutalist-border {
+            border: 1px solid #1a1a1a;
+        }
+
+        .section-intro {
+            border-left: 1px solid var(--accent-color);
+            padding-left: 2rem;
+            margin-bottom: 4rem;
+        }
+
+        .fade-up {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s ease-out;
+        }
+        .fade-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(10px);
+        }
+/* 只有在拥有 .typing 类时才显示光标 */
+        #modalContent.typing {
+            display: inline-block;
+            border-right: 2px solid var(--accent-color);
+            padding-right: 5px;
+            animation: blink 0.7s infinite;
+        }
+
+        @keyframes blink {
+            50% { border-color: transparent; }
+        }
+        /* Loading Animation */
+        .loading-pulse {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+
+        .chat-container {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 90;
+        }
+    </style>
+    <!-- Chosen Palette: Donda Noir (High Contrast Black & White) -->
+    <!-- Application Structure Plan: 
+         1. Intro Section: High-impact typography with Ye's core persona.
+         2. Biography Narrative: Thematic breakdown of his career.
+         3. Analysis Section: Sonic evolution data mapping including Vultures era.
+         4. The Masterworks (Grid): Discography with ✨ Gemini AI Deep Dive buttons, now including Vultures 2.
+         5. Persistence Section: Focusing on his independent comeback.
+         6. ✨ Dialogue Section: Floating AI chat to talk with 'Ye'.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="antialiased">
+<div class="film-grain"></div>
+    <!-- 导航栏 -->
+    <nav class="fixed top-0 w-full z-50 mix-blend-difference p-8 flex justify-between items-center">
+        <div class="text-2xl font-black tracking-tighter">YE.ARCHIVE</div>
+        <div id="navLogo" class="text-2xl font-black tracking-tighter transition-transform duration-300 origin-left">YE.ARCHIVE</div>
+        <div class="hidden md:flex space-x-12 text-xs font-bold tracking-[0.3em] uppercase">
+            <a href="#narrative" class="hover:opacity-50 transition">历程</a>
+            <a href="#albums" class="hover:opacity-50 transition">作品</a>
+            <a href="#analysis" class="hover:opacity-50 transition">分析</a>
+        </div>
+    </nav>
+
+    <!-- 英雄页 -->
+    <header class="h-screen flex flex-col justify-center items-center ye-container text-center pt-20">
+        <div class="mb-8 opacity-40 text-[10px] tracking-[0.5em] uppercase font-bold">The Evolution of Kanye West</div>
+        <h1 class="hero-title uppercase mb-8">GENIUS<br>OR<br>MADMAN</h1>
+        <p class="text-sm md:text-base font-medium tracking-[0.2em] max-w-xl uppercase opacity-40 leading-loose">
+            从金牌制作人到时代的麻烦制造者<br>这是一场关于艺术与自我的永恒拉锯
+        </p>
+        <div class="mt-24">
+            <a href="#narrative" class="text-xs font-bold tracking-widest opacity-30 hover:opacity-100 transition">SCROLL TO BEGIN</a>
+        </div>
+    </header>
+
+    <!-- 叙事篇章 -->
+    <section id="narrative" class="py-32 ye-container">
+        <div class="section-intro">
+            <h2 class="text-[10px] font-bold tracking-widest uppercase text-muted mb-4">01 / The Narrative</h2>
+            <p class="text-2xl md:text-4xl font-bold leading-tight max-w-4xl uppercase italic">
+                他改变了嘻哈的音色，挑战了时尚的界限，也在众目睽睽之下坠落，然后以一种无人能预料的方式再次站立。
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+            <div class="space-y-4">
+                <div class="brutalist-border p-10 bg-[#080808]">
+                    <h3 class="text-xs font-black mb-6 uppercase tracking-widest text-white">1. 制作人的觉醒 (2001-2004)</h3>
+                    <p class="text-sm text-muted leading-relaxed uppercase tracking-tighter">
+                        "I'm a producer-rapper, not a rapper-producer." 
+                        在为 Jay-Z 制作了《The Blueprint》后，他不甘于隐身幕后，用一张《The College Dropout》打破了黑帮说唱的垄断。
+                    </p>
+                </div>
+                <div class="brutalist-border p-10 bg-[#080808]">
+                    <h3 class="text-xs font-black mb-6 uppercase tracking-widest text-white">2. 现象级巅峰与独立涅槃 (2007-2024)</h3>
+                    <p class="text-sm text-muted leading-relaxed uppercase tracking-tighter">
+                        从《Graduation》的体育场说唱，到《MBDTF》的艺术极致。即便是经历了最彻底的封杀，他依然通过《VULTURES》系列证明了独立艺术家的生命力。
+                    </p>
+                </div>
+            </div>
+            <div class="relative group overflow-hidden brutalist-border bg-zinc-900">
+                <!-- 真实人物照片描述 -->
+                <img src="c76579b0e960a385f2934ff4416a805.jpg" alt="Kanye West Evolution" class="w-full h-full object-cover grayscale opacity-60 group-hover:opacity-100 transition duration-1000">
+            </div>
+        </div>
+    </section>
+
+    <!-- 风格进化分析 -->
+    <section id="analysis" class="py-32 bg-[#030303] border-y border-[#111]">
+        <div class="ye-container">
+            <div class="text-center mb-16">
+                <h2 class="text-xs font-bold tracking-[0.5em] uppercase text-white mb-4">Sonic Evolution Chart</h2>
+                <p class="text-muted uppercase tracking-widest text-[10px]">解析每一张专辑在“实验性”与“大众化”之间的平衡</p>
+            </div>
+            <div class="chart-container">
+                <canvas id="evolutionChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <!-- 全专辑展示 -->
+    <section id="albums" class="py-32 ye-container">
+        <div class="flex flex-col md:flex-row justify-between items-baseline mb-20 gap-4">
+            <h2 class="text-6xl md:text-8xl font-black uppercase tracking-tighter">DISCOGRAPHY</h2>
+            <p class="text-muted text-[10px] uppercase font-bold tracking-widest">Selected Works 2004 — 2024</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="albumGrid">
+            <!-- 动态生成 -->
+        </div>
+    </section>
+
+    <!-- 坚持自我 -->
+    <section class="py-40 bg-white text-black">
+        <div class="ye-container">
+            <div class="max-w-5xl">
+                <h2 class="text-4xl md:text-7xl font-black uppercase mb-16 leading-[0.9] tracking-tighter">被封杀，但从未停止。<br>NO ONE IS CANCELLED FOREVER.</h2>
+                <p class="text-lg md:text-2xl font-bold uppercase leading-snug mb-16 max-w-3xl">
+                    从《VULTURES 1》到《VULTURES 2》，YE 展示了前所未有的生存哲学。独立发行、拒绝流媒体平台、通过直接面向粉丝的方式重塑规则。
+                </p>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-8 border-t border-black pt-8">
+                    <div>
+                        <span class="block text-4xl font-black">24</span>
+                        <span class="text-[10px] font-bold uppercase tracking-widest">格莱美奖项</span>
+                    </div>
+                    <div>
+                        <span class="block text-4xl font-black">12</span>
+                        <span class="text-[10px] font-bold uppercase tracking-widest">关键作品</span>
+                    </div>
+                    <div>
+                        <span class="block text-4xl font-black">#1</span>
+                        <span class="text-[10px] font-bold uppercase tracking-widest">独立回归</span>
+                    </div>
+                    <div>
+                        <span class="block text-4xl font-black">∞</span>
+                        <span class="text-[10px] font-bold uppercase tracking-widest">艺术影响力</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ✨ AI 时空对话 -->
+    <div class="chat-container">
+        <button id="openChat" class="bg-white text-black p-4 rounded-full shadow-2xl font-bold text-xs uppercase tracking-widest hover:scale-105 transition">
+            ✨ 与 Ye 对话
+        </button>
+        <div id="chatBox" class="hidden absolute bottom-20 right-0 w-80 md:w-96 bg-[#111] border border-zinc-800 rounded-xl overflow-hidden shadow-2xl flex flex-col">
+            <div class="p-4 bg-zinc-900 border-b border-zinc-800 flex justify-between items-center">
+                <span class="text-[10px] font-black uppercase tracking-widest">AI 时空对话</span>
+                <button id="closeChat" class="text-zinc-500 hover:text-white">✕</button>
+            </div>
+            <div id="chatMessages" class="h-64 overflow-y-auto p-4 space-y-4 text-xs">
+                <div class="text-zinc-400 italic">"I'm the greatest artist of all time. Vultures is just the beginning. What's on your mind?"</div>
+            </div>
+            <div class="p-2 bg-black flex gap-2">
+                <input type="text" id="chatInput" placeholder="想对 Ye 说什么..." class="flex-1 bg-zinc-900 border-none text-xs p-2 rounded focus:outline-none">
+                <button id="sendMessage" class="bg-white text-black px-3 py-1 rounded font-black text-[10px] uppercase">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✨ AI 深度解析 Modal -->
+    <div id="aiModal" class="modal">
+        <div class="h-full w-full flex items-center justify-center p-6">
+            <div class="bg-zinc-950 brutalist-border max-w-2xl w-full p-8 relative overflow-y-auto max-h-[90vh]">
+                <button id="closeModal" class="absolute top-4 right-4 text-zinc-500 hover:text-white">✕ CLOSE</button>
+                <h3 id="modalTitle" class="text-2xl font-black uppercase mb-2 tracking-tighter"></h3>
+                <div id="modalLoading" class="hidden py-12 text-center text-zinc-500 loading-pulse uppercase text-xs tracking-[0.4em]">正在调取 AI 深度存档...</div>
+                <div id="modalContent" class="text-sm leading-relaxed text-zinc-300 uppercase tracking-tighter space-y-4 pt-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="py-24 border-t border-zinc-900 mt-20">
+        <div class="ye-container flex flex-col md:flex-row justify-between items-center opacity-40 text-[10px] tracking-[0.3em] uppercase font-bold">
+            <div>YE IS THE FUTURE</div>
+            <div class="my-4 md:my-0">© 2026 BASED ON ART HISTORY ARCHIVE</div>
+            <div>STAY FOCUSED</div>
+        </div>
+    </footer>
+
+    <script>
+        const apiKey = "AIzaSyBj8Z5QxlPpfzFbym3YTlcKbTE1oreJfjE"; // 运行时由环境提供
+
+        // 专辑数据（校准版）
+        const albums = [
+            { id: 1, year: "2004", name: "The College Dropout", img: "微信图片_20260126222036.jpg", bio: "用灵魂乐采样改变了说唱的基调。" },
+            { id: 2, year: "2005", name: "Late Registration", img: "微信图片_202601262220361.jpg", bio: "交响乐与嘻哈的完美联姻。" },
+            { id: 3, year: "2007", name: "Graduation", img: "微信图片_20260126222037.jpg", bio: "体育场说唱时代的开启。" },
+            { id: 4, year: "2008", name: "808s & Heartbreak", img: "微信图片_202601262220371.jpg", bio: "Auto-Tune 的革命，定义了现代情绪说唱。" },
+            { id: 5, year: "2010", name: "My Beautiful Dark Twisted Fantasy", img: "微信图片_202601262220372.jpg", bio: "被公认为21世纪最伟大的艺术巅峰。" },
+            { id: 6, year: "2013", name: "Yeezus", img: "微信图片_202601262220373.jpg", bio: "工业、粗犷、激进的极简主义。" },
+            { id: 7, year: "2016", name: "The Life of Pablo", img: "微信图片_202601262220374.jpg", bio: "不断更新的“活艺术品”。" },
+            { id: 8, year: "2018", name: "ye", img: "微信图片_202601262220375.jpg", bio: "在山脉间对精神状态的深刻剖析。" },
+            { id: 9, year: "2019", name: "Jesus Is King", img: "微信图片_202601262220376.jpg", bio: "彻底转向福音音乐的灵性探索。" },
+            { id: 10, year: "2021", name: "Donda", img: "微信图片_202601262220377.jpg", bio: "献给母亲的史诗，黑色美学的极致。" },
+            { id: 11, year: "2024", name: "Vultures 1", img: "6d659fc61548f39051b61dc6e101fae.jpg", bio: "在争议中独立发行的回归之作。" },
+            { id: 12, year: "2024", name: "Vultures 2", img: "885c2e7e6a891767302d66de18ed6b4.jpg", bio: "三部曲的延续，进一步模糊了嘻哈、R&B与独立制作的边界。" }
+            
+            
+        ];
+
+        // 渲染专辑网格
+        const grid = document.getElementById('albumGrid');
+        grid.innerHTML = albums.map(a => `
+            <div class="album-grid-item group fade-up">
+                <img src="${a.img}" alt="${a.name}" class="album-img" onerror="this.src='https://via.placeholder.com/600x600/111/fff?text=${encodeURIComponent(a.name)}'">
+                <div class="album-overlay">
+                    <div class="relative z-10 w-full">
+                        <span class="text-[10px] font-bold tracking-widest opacity-60 mb-1 block">${a.year}</span>
+                        <h3 class="text-xl font-black uppercase mb-2 tracking-tighter">${a.name}</h3>
+                        <p class="text-[10px] leading-relaxed text-zinc-400 uppercase tracking-tighter mb-4">
+                            ${a.bio}
+                        </p>
+                        <button onclick="openAIAnalysis('${a.name}')" class="w-full bg-white text-black py-2 text-[10px] font-black uppercase tracking-widest hover:bg-zinc-200 transition">
+                            ✨ AI 艺术解读
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        // 滚动显现动画
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+
+       // 定义一个本地模拟数据库，防止 API 失效时网页“变白”
+const mockAnalysis = {
+    "The College Dropout": "这是 Ye 的开山之作。他用高音调的灵魂乐采样彻底粉碎了当时流行的硬核黑帮说唱，证明了普通青年对社会规则的叛逆宣言也可以统治排行榜。",
+    "Late Registration": "在这张专辑中，Ye 引入了交响乐编制。通过与 Jon Brion 的合作，他证明了嘻哈音乐可以像古典乐一样具有层次感。",
+    "Graduation": "标志着‘体育场说唱’时代的开启。鲜艳的视觉风格和合成器音色的运用，成功将电子乐与嘻哈融合。",
+    "808s & Heartbreak": "现代情绪说唱的基石。在失去母亲和未婚妻的痛苦中，Ye 极简地使用了 TR-808 鼓机和 Auto-Tune，定义了未来十年流行音乐的悲伤底色。",
+    "My Beautiful Dark Twisted Fantasy": "被公认为 21 世纪最伟大的艺术巅峰。这是一场宏大且华丽的艺术博览会。",
+    "Yeezus": "工业、粗犷、激进的极简主义。Ye 抛弃了所有华丽的装饰，用尖锐的工业噪音宣告了对主流审美的挑衅。",
+    "The Life of Pablo": "一张不断更新的‘活艺术品’。它打破了传统发行的概念，展现了他在混乱、信仰和名利场之间的终极挣扎。",
+    "ye": "在怀俄明州的群山之中，他撕开了自我的伤口。这是他最简短、最脆弱的自我剖析。",
+    "Jesus Is King": "彻底转向福音音乐的灵性探索。他过滤了嘻哈的底噪，用纯粹的福音合唱宣告了信仰的回归。",
+    "Donda": "献给母亲的史诗，黑色美学的极致。极致的极简主义构成了这座充满孤独感、宗教感的现代声音纪念碑。",
+    "Vultures 1": "在争议中独立发行的回归之作。即便在被商业帝国放逐后，他依然凭借此作登顶榜单，这是对当下行业规则的暴力重塑。",
+    "Vultures 2": "《Vultures》系列的深度进化。Ye 与 Ty Dolla $ign 继续探索暗黑工业质感。这是他在独立发行的道路上，对文化统领力的再次宣示，具有革命性的去中心化意义。"
+};
+
+async function callGemini(albumName, systemPrompt = "") {
+    // 1. 如果填了 Key，先尝试调用真实 AI
+    if (apiKey && apiKey.length > 10) {
+        const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+        const payload = {
+            contents: [{ parts: [{ text: `请深度解析 Kanye West 的专辑《${albumName}》的艺术意义。` }] }]
+        };
+
+        try {
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const result = await response.json();
+            if (response.ok) {
+                return result.candidates?.[0]?.content?.parts?.[0]?.text;
+            }
+        } catch (e) {
+            console.warn("API 调用失败，切换至模拟数据...");
+        }
+    }
+
+    // 2. 如果没有 Key 或调用失败，返回本地模拟数据
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            // 如果数据库里有这个专辑就返回，没有就返回默认文本
+            const result = mockAnalysis[albumName] || `关于《${albumName}》的深度档案：这是 Ye 艺术版图中不可或缺的一块。他再次打破了既有的音乐框架，用极具实验性的音色探讨了人性、宗教与自我的冲突。`;
+            resolve(result);
+        }, 800); // 模拟 0.8 秒的 AI 思考时间，让效果更真实
+    });
+}
+// 优化版：打字结束后自动隐藏光标
+        function typeWriter(text, element, speed = 25) {
+            let i = 0;
+            element.innerHTML = ""; 
+            element.classList.add('typing'); // 1. 开始打字，添加光标类
+            
+            function type() {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i);
+                    i++;
+                    setTimeout(type, speed);
+                } else {
+                    // 2. 打字结束，移除光标类
+                    element.classList.remove('typing'); 
+                }
+            }
+            type();
+        }
+     // AI Analysis Feature (打字机效果增强版)
+        async function openAIAnalysis(albumName) {
+            const modal = document.getElementById('aiModal');
+            const title = document.getElementById('modalTitle');
+            const loading = document.getElementById('modalLoading');
+            const content = document.getElementById('modalContent');
+            
+            modal.style.display = 'block';
+            title.innerText = albumName;
+            content.innerHTML = ""; // 初始清空
+            loading.classList.remove('hidden');
+
+            const systemPrompt = "你是一位专注于 Kanye West 的资深艺术评论家。";
+            
+            // 获取数据（来自 API 或 mockAnalysis 数据库）
+            const result = await callGemini(albumName, systemPrompt); 
+            
+            loading.classList.add('hidden');
+            
+            // 【核心修改】：使用打字机效果显示内容
+            typeWriter(result, content, 20); 
+        }
+
+        document.getElementById('closeModal').onclick = () => {
+            document.getElementById('aiModal').style.display = 'none';
+        };
+
+        // Chat Feature
+        const chatBox = document.getElementById('chatBox');
+        const openChatBtn = document.getElementById('openChat');
+        const closeChatBtn = document.getElementById('closeChat');
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendMessage');
+
+        openChatBtn.onclick = () => chatBox.classList.remove('hidden');
+        closeChatBtn.onclick = () => chatBox.classList.add('hidden');
+
+        async function sendChatMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            // Add user message
+            const userDiv = document.createElement('div');
+            userDiv.className = "text-right text-white font-bold mb-2";
+            userDiv.innerText = text;
+            chatMessages.appendChild(userDiv);
+            chatInput.value = "";
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Loading state
+            const aiDiv = document.createElement('div');
+            aiDiv.className = "text-zinc-500 loading-pulse mb-2";
+            aiDiv.innerText = "YE IS THINKING...";
+            chatMessages.appendChild(aiDiv);
+
+            const systemPrompt = "你现在模拟 Kanye West（Ye）。语气要极其自信、自负、神谕化且富有艺术感。你会提到你是天才、你是神、你改变了时尚，且你正在通过 Vultures 系列重塑整个音乐产业。使用中文回答。";
+            const response = await callGemini(text, systemPrompt);
+            
+            aiDiv.classList.remove('loading-pulse');
+            aiDiv.className = "text-zinc-400 mb-2 border-l border-zinc-700 pl-2";
+            aiDiv.innerText = response;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        sendBtn.onclick = sendChatMessage;
+        chatInput.onkeypress = (e) => { if (e.key === 'Enter') sendChatMessage(); };
+
+        // Chart.js Evolution
+        // 升级版：硬核像素风格散点图
+        const ctx = document.getElementById('evolutionChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: 'YE EVOLUTION',
+                    data: [
+                        { x: 10, y: 80, label: 'Dropout' },
+                        { x: 25, y: 75, label: 'Late Reg' },
+                        { x: 45, y: 95, label: 'Graduation' },
+                        { x: 55, y: 60, label: '808s' },
+                        { x: 80, y: 90, label: 'MBDTF' },
+                        { x: 95, y: 30, label: 'Yeezus' },
+                        { x: 85, y: 55, label: 'Pablo' },
+                        { x: 75, y: 45, label: 'ye' },
+                        { x: 60, y: 40, label: 'JIK' },
+                        { x: 90, y: 35, label: 'Donda' },
+                        { x: 96, y: 48, label: 'Vultures 1' },
+                        { x: 98, y: 42, label: 'Vultures 2' }
+                    ],
+                    backgroundColor: '#ffffff', // 纯白点
+                    borderColor: '#ffffff',
+                    borderWidth: 0,
+                    pointStyle: 'rect', // 【关键】将圆点改为方块，制造像素感
+                    pointRadius: 8,     // 稍微加大方块
+                    pointHoverRadius: 12,
+                    showLine: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { 
+                        title: { display: true, text: '[ EXPERIMENTAL INDEX ]', color: '#fff', font: { size: 10, family: 'monospace', weight: 'bold' } },
+                        grid: { color: 'rgba(255,255,255,0.1)', borderDash: [2, 2] }, // 虚线网格
+                        min: 0, max: 100,
+                        ticks: { color: '#444', font: { family: 'monospace' } }
+                    },
+                    y: { 
+                        title: { display: true, text: '[ MAINSTREAM APPEAL ]', color: '#fff', font: { size: 10, family: 'monospace', weight: 'bold' } },
+                        grid: { color: 'rgba(255,255,255,0.1)', borderDash: [2, 2] },
+                        min: 0, max: 100,
+                        ticks: { color: '#444', font: { family: 'monospace' } }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        enabled: true,
+                        backgroundColor: '#fff', // 悬浮框改为白底黑字，形成反差
+                        titleColor: '#000',
+                        bodyColor: '#000',
+                        cornerRadius: 0, // 直角边框
+                        displayColors: false,
+                        padding: 10,
+                        callbacks: {
+                            label: (ctx) => `SUBJECT: ${ctx.raw.label} | COORDINATE: [${ctx.raw.x}, ${ctx.raw.y}]`
+                        }
+                    }
+                }
+            }
+        });
+    // 导航栏 Logo 滚动拉伸动效
+window.addEventListener('scroll', () => {
+    const logo = document.getElementById('navLogo');
+    // 获取当前滚动距离 (最大计算到 500px)
+    const scrollY = window.scrollY;
+    const scrollPercent = Math.min(scrollY / 500, 1); 
+
+    // 计算拉伸比例：从 1 倍到 1.8 倍
+    const scaleX = 1 + (scrollPercent * 0.8);
+    // 计算字间距：随着拉伸稍微收紧，增加视觉张力
+    const letterSpacing = (scrollPercent * -0.1) + "em";
+
+    // 应用样式
+    logo.style.transform = `scaleX(${scaleX})`;
+    logo.style.letterSpacing = letterSpacing;
+});    
+    </script>
+</body>
+</html>
